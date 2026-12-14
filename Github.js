@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         chess-arrow
 // @namespace    chavixq
-// @version      2.2
+// @version      2.3
 // @description  best-move arrows + GUI on chess.com (mobile + desktop)
 // @author       chavixq
 // @match        https://www.chess.com/*
@@ -223,7 +223,7 @@
     analyzing = true;
     updateStatus("Calling Stockfish...");
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
+    const timeout = setTimeout(() => controller.abort(), 2800);
     try {
       // fast endpoint first
       let res = await fetch(`https://stockfish.online/api/s/v2.php?fen=${encodeURIComponent(fen)}&depth=${DEPTH}&mode=bestmove`, {
@@ -309,18 +309,19 @@
         </div>
         <span id="ca-toggle-label" style="font-size:13px;">Off</span>
       </div>
-      <div style="margin-bottom:10px;">
-        <div style="font-size:12px;opacity:0.7;margin-bottom:4px;">Elo</div>
-        <select id="ca-elo" style="
-          width:100%;background:#111;color:#fff;border:1px solid #00e5ff;
-          border-radius:8px;padding:6px 8px;font-size:13px;
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;opacity:0.75;margin-bottom:4px;">
+          <span>Elo</span>
+          <span id="ca-elo-val">1600</span>
+        </div>
+        <input id="ca-elo" type="range" min="4" max="12" value="6" step="1" style="
+          width:100%;height:6px;border-radius:3px;background:#222;
+          outline:none;-webkit-appearance:none;appearance:none;
+          accent-color:#00e5ff;
         ">
-          <option value="4">800</option>
-          <option value="5">1200</option>
-          <option value="6" selected>1600</option>
-          <option value="8">2000</option>
-          <option value="10">2400+</option>
-        </select>
+        <div style="display:flex;justify-content:space-between;font-size:10px;opacity:0.5;margin-top:2px;">
+          <span>800</span><span>2400+</span>
+        </div>
       </div>
       <div id="ca-status" style="font-size:12px;opacity:0.8;margin-bottom:6px;line-height:1.35;white-space:pre-line;">Ready</div>
       <div id="ca-move" style="font-size:22px;font-weight:700;letter-spacing:1px;margin:4px 0;">—</div>
@@ -344,14 +345,26 @@
     });
 
     const eloSel = panel.querySelector("#ca-elo");
+    const eloVal = panel.querySelector("#ca-elo-val");
+    const eloMap = {4:"800",5:"1000",6:"1600",7:"1800",8:"2000",9:"2200",10:"2400",11:"2600",12:"2800+"};
+    function syncElo() {
+      const v = parseInt(eloSel.value, 10) || 6;
+      DEPTH = v;
+      if (eloVal) eloVal.textContent = eloMap[v] || v;
+    }
     if (eloSel) {
+      eloSel.addEventListener("input", (e) => {
+        e.stopPropagation();
+        syncElo();
+        lastFen = null;
+      });
       eloSel.addEventListener("change", (e) => {
         e.stopPropagation();
-        DEPTH = parseInt(eloSel.value, 10) || 10;
+        syncElo();
         lastFen = null;
-        updateStatus("Elo set to depth " + DEPTH);
         if (enabled) runAnalysis();
       });
+      syncElo();
     }
   }
 
@@ -463,7 +476,7 @@
 
   setInterval(() => {
     if (enabled) runAnalysis();
-  }, 1800);
+  }, 2200);
 
   createButton();
   createGUI();
