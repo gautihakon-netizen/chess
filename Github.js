@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         chess-arrow
 // @namespace    chavixq
-// @version      2.3
+// @version      2.4
 // @description  best-move arrows + GUI on chess.com (mobile + desktop)
 // @author       chavixq
 // @match        https://www.chess.com/*
@@ -223,43 +223,30 @@
     analyzing = true;
     updateStatus("Calling Stockfish...");
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2800);
+    const ms = DEPTH <= 6 ? 2200 : DEPTH <= 9 ? 3200 : 4200;
+    const timeout = setTimeout(() => controller.abort(), ms);
     try {
-      // fast endpoint first
-      let res = await fetch(`https://stockfish.online/api/s/v2.php?fen=${encodeURIComponent(fen)}&depth=${DEPTH}&mode=bestmove`, {
+      const res = await fetch(`https://stockfish.online/api/s/v2.php?fen=${encodeURIComponent(fen)}&depth=${DEPTH}&mode=bestmove`, {
         signal: controller.signal
       });
       if (res.ok) {
         const data = await res.json();
+        let uci = null;
         if (data.bestmove) {
-          const m = data.bestmove.match(/bestmove\s+([a-h][1-8][a-h][1-8])/);
-          if (m) {
-            const uci = m[1];
-            return { from: uci.slice(0,2), to: uci.slice(2,4), eval: data.evaluation };
-          }
+          const m = String(data.bestmove).match(/([a-h][1-8][a-h][1-8])/);
+          if (m) uci = m[1];
         }
-      }
-
-      // fallback
-      res = await fetch("https://chess-api.com/v1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fen, depth: DEPTH, variants: 1 }),
-        signal: controller.signal
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.from && data.to) {
-          return { from: data.from, to: data.to, san: data.san || data.move, eval: data.eval };
+        if (!uci && data.continuation) {
+          const m = String(data.continuation).match(/([a-h][1-8][a-h][1-8])/);
+          if (m) uci = m[1];
         }
-        const uci = data.move || data.bestmove;
-        if (typeof uci === "string" && uci.length >= 4) {
-          return { from: uci.slice(0, 2), to: uci.slice(2, 4), san: data.san, eval: data.eval };
+        if (uci) {
+          return { from: uci.slice(0,2), to: uci.slice(2,4), eval: data.evaluation };
         }
       }
     } catch (e) {
-      if (e.name === "AbortError") updateStatus("Stockfish timeout");
-      else updateStatus("Stockfish error");
+      if (e.name === "AbortError") updateStatus("Timeout");
+      else updateStatus("Engine error");
     } finally {
       clearTimeout(timeout);
       analyzing = false;
@@ -346,7 +333,7 @@
 
     const eloSel = panel.querySelector("#ca-elo");
     const eloVal = panel.querySelector("#ca-elo-val");
-    const eloMap = {4:"800",5:"1000",6:"1600",7:"1800",8:"2000",9:"2200",10:"2400",11:"2600",12:"2800+"};
+    const eloMap = {4:"800",5:"1200",6:"1600",7:"1800",8:"2000",9:"2200",10:"2400",11:"2600",12:"2800+"};
     function syncElo() {
       const v = parseInt(eloSel.value, 10) || 6;
       DEPTH = v;
